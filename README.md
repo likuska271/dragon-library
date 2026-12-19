@@ -22,3 +22,13 @@ Idle, Walk, Run, Pet, Feed, Crouch, Sneak, Jump, Land, Punch, Slash, Burst, Lowe
 Carry, Eat, Hatch, Hop, Idle, Jump, LieDown, Run, Sleep, Stretch, Wake, Walk
 
 Shape keys: JawOpen (рот), Blink (моргание).
+
+## Визуализация на сайте
+На https://dragon-library.onrender.com каждую модель можно крутить,
+приближать и смотреть её анимации прямо в браузере. У Amber есть
+выбор версии (Amber Fix / Amber 09) и ползунки рта и моргания.
+
+## Amber Fix (новая версия)
+- Файл: `dragon/amber/Amber_Fix.glb` (3,0 МБ)
+- Скачать: https://raw.githubusercontent.com/likuska271/dragon-library/main/dragon/amber/Amber_Fix.glb
+- 29 868 треугольников, 25 костей, 12 анимаций, JawOpen и Blink.

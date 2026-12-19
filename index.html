@@ -235,8 +235,8 @@ class Viewer {
     this.scene.add(wrapper);
 
     const radius = Math.max(size.x, size.y, size.z) * scale;
-    this.camera.position.set(radius * 1.15, radius * 0.82, radius * 1.75);
-    this.controls.target.set(0, 1.05, 0);
+    this.camera.position.set(radius * 1.45, radius * 1.0, radius * 2.2);
+    this.controls.target.set(0, 1.12, 0);
     this.controls.update();
 
     this.clips = animations;

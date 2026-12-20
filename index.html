@@ -37,7 +37,7 @@ a{color:#b9a7ff}
 <h1>Библиотека Анжелики 🐲</h1>
 <p>Модели можно крутить мышкой или пальцем, приближать колесом и смотреть анимации прямо здесь. Файлы скачиваются кнопками под каждой моделью.</p>
 
-<div class="card" data-viewer data-type="gltf" data-src="riders/boy/Twilight_Boy.glb">
+<div class="card" data-viewer data-type="gltf" data-src="riders/boy/Twilight_Boy.glb" data-target-y="1.45">
 <h2>🌆 Twilight Boy</h2>
 <div class="viewer"><div class="status">Загружаю модель…</div></div>
 <div class="controls"></div>
@@ -156,7 +156,7 @@ class Viewer {
     this.scene.add(ring);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(0, 1.05, 0);
+    this.controls.target.set(0, parseFloat(this.card.dataset.targetY || 1.05), 0);
     this.controls.enableDamping = true;
     this.controls.minDistance = 1.2;
     this.controls.maxDistance = 14;
@@ -264,7 +264,7 @@ class Viewer {
 
     const radius = Math.max(size.x, size.y, size.z) * scale;
     this.camera.position.set(radius * 3.1, radius * 1.9, radius * 4.9);
-    this.controls.target.set(0, 1.05, 0);
+    this.controls.target.set(0, parseFloat(this.card.dataset.targetY || 1.05), 0);
     this.controls.update();
 
     this.clips = animations;

@@ -37,6 +37,14 @@ a{color:#b9a7ff}
 <h1>Библиотека Анжелики 🐲</h1>
 <p>Модели можно крутить мышкой или пальцем, приближать колесом и смотреть анимации прямо здесь. Файлы скачиваются кнопками под каждой моделью.</p>
 
+<div class="card" data-viewer data-type="gltf" data-src="riders/char/CharAnimated.glb">
+<h2>🌑 Новый чар (тёмный, светящиеся глаза)</h2>
+<div class="viewer"><div class="status">Загружаю модель…</div></div>
+<div class="controls"></div>
+<p class="small">CharAnimated.glb · анимаций: 5 (Idle, Walk, Run, Jump, Wave) · сетка har.obj, риг и анимации Котика.</p>
+<a class="btn" href="riders/char/CharAnimated.glb" download>⬇ Скачать CharAnimated.glb</a>
+</div>
+
 <div class="card" data-viewer data-type="fbx" data-src="riders/girl/Girl.fbx">
 <h2>👧 Девочка (всадница)</h2>
 <div class="viewer"><div class="status">Загружаю модель…</div></div>
@@ -193,6 +201,7 @@ class Viewer {
   }
 
   async load(src) {
+    const token = (this.loadToken = (this.loadToken || 0) + 1);
     this.status.textContent = 'Загружаю модель…';
     this.status.style.display = '';
     if (this.model) {
@@ -215,6 +224,7 @@ class Viewer {
         object = gltf.scene;
         animations = gltf.animations || [];
       }
+      if (token !== this.loadToken) return;
       this.setupModel(object, animations);
       this.status.textContent = 'Крути мышкой или пальцем';
       setTimeout(() => { this.status.style.display = 'none'; }, 2600);

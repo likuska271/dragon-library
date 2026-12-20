@@ -41,7 +41,7 @@ a{color:#b9a7ff}
 <h2>🌑 Новый чар (тёмный, светящиеся глаза)</h2>
 <div class="viewer"><div class="status">Загружаю модель…</div></div>
 <div class="controls"></div>
-<p class="small">CharAnimated.glb · анимаций: 5 (Idle, Walk, Run, Jump, Wave) · сетка har.obj, риг и анимации Котика.</p>
+<p class="small">CharAnimated.glb · анимаций: 17 (Idle, Walk, Run, Jump, Wave и 12 старых Old_*) · сетка har.obj, риг и анимации Котика.</p>
 <a class="btn" href="riders/char/CharAnimated.glb" download>⬇ Скачать CharAnimated.glb</a>
 </div>
 
@@ -247,8 +247,8 @@ class Viewer {
     this.scene.add(wrapper);
 
     const radius = Math.max(size.x, size.y, size.z) * scale;
-    this.camera.position.set(radius * 2.05, radius * 1.28, radius * 3.15);
-    this.controls.target.set(0, 1.12, 0);
+    this.camera.position.set(radius * 2.3, radius * 1.45, radius * 3.6);
+    this.controls.target.set(0, 1.05, 0);
     this.controls.update();
 
     this.clips = animations;

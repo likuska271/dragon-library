@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Интерактивная карта</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#dfe7dc; --bg2:#cfdccf; --panel:#f6f4ec; --panel2:#eceadf; --card:#fffdf6;
+  --ink:#22302a; --muted:#65756b; --line:#c3cdbd; --accent:#a96f14; --accent-soft:#f3dfae;
+  --teal:#2e6f68; --teal-soft:#cfe3dc; --shadow:0 10px 28px rgba(34,48,42,.14);
+  --sel:#fff3cf;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#101c1a; --bg2:#162623; --panel:#1b2a27; --panel2:#22342f; --card:#243631;
+    --ink:#eef1e4; --muted:#a9bbae; --line:#354a44; --accent:#e3aa3d; --accent-soft:#4a3a17;
+    --teal:#7fc7b8; --teal-soft:#27463f; --shadow:0 10px 28px rgba(0,0,0,.35);
+    --sel:#3d3419;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink);
+  font-family:"Manrope",system-ui,sans-serif;
+  background:
+    radial-gradient(900px 420px at 85% -80px, var(--teal-soft), transparent 60%),
+    radial-gradient(700px 380px at -10% 0, var(--accent-soft), transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+  min-height:100dvh;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+button{font:inherit;color:inherit;cursor:pointer;min-height:2.25rem}
+.wrap{max-width:1560px;margin:0 auto;padding:16px 16px 40px}
+
+/* ---------- top controls ---------- */
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.hint{font-size:15px;color:var(--muted);max-width:560px;line-height:1.45}
+.hint b{color:var(--ink)}
+.searchbox{position:relative;flex:1 1 280px;max-width:460px}
+.searchbox input{
+  width:100%;padding:12px 16px 12px 42px;border-radius:14px;border:1.5px solid var(--line);
+  background:var(--panel);color:var(--ink);font:inherit;font-weight:600;outline:none;
+}
+.searchbox input:focus{border-color:var(--accent)}
+.searchbox .sicon{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--muted)}
+.results{
+  position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);background:var(--panel);
+  border:1.5px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:none;
+  max-height:340px;overflow-y:auto;
+}
+.results.open{display:block}
+.results button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:10px 14px}
+.results button:hover{background:var(--panel2)}
+.results .kind{margin-left:auto;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.quick button{
+  border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;
+  font-weight:800;font-size:13.5px;display:inline-flex;gap:7px;align-items:center;
+}
+.quick button:hover{border-color:var(--accent);background:var(--sel)}
+.quick svg{width:17px;height:17px;color:var(--accent)}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 14px;font-size:13.5px}
+.path .crumb{
+  border:0;background:var(--teal-soft);color:var(--ink);font-weight:800;border-radius:999px;padding:6px 13px;
+}
+.path .crumb.empty{background:transparent;color:var(--muted);border:1.5px dashed var(--line)}
+.path .arr{color:var(--muted);font-weight:800}
+.stats{margin-left:auto;color:var(--muted);font-weight:700;font-size:13px}
+
+/* ---------- board ---------- */
+.board{display:grid;grid-template-columns:284px 256px 268px minmax(300px,1fr);gap:14px;align-items:start}
+.col{
+  background:var(--panel);border:1.5px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+  overflow:hidden;display:flex;flex-direction:column;
+}
+.colhead{padding:14px 16px 10px;border-bottom:1.5px solid var(--line);background:var(--panel2)}
+.colhead .num{
+  display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+  background:var(--teal);color:#fff;font-size:12.5px;font-weight:800;margin-right:8px;vertical-align:-4px;
+}
+@media (prefers-color-scheme:dark){.colhead .num{color:#10201c}}
+.colhead h2{display:inline;font-family:"Cormorant Garamond",serif;font-size:25px;font-weight:700;letter-spacing:.01em}
+.colhead p{margin:5px 0 0 30px;font-size:12.5px;color:var(--muted);line-height:1.4}
+.colbody{padding:12px;overflow-y:auto;max-height:calc(100dvh - 300px);min-height:340px;scrollbar-width:thin}
+.groupname{font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:14px 4px 7px}
+.groupname:first-child{margin-top:2px}
+
+.tile{
+  display:flex;gap:11px;align-items:center;width:100%;text-align:left;
+  background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:9px 11px;margin-bottom:8px;
+  transition:border-color .15s, background .15s, opacity .15s;
+}
+.tile:hover{border-color:var(--accent)}
+.tile.sel{border-color:var(--accent);background:var(--sel);box-shadow:inset 0 0 0 1px var(--accent)}
+.tile.dim{opacity:.38}
+.tile .ic{
+  flex:0 0 40px;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  background:var(--csoft,var(--teal-soft));color:var(--c,var(--teal));
+}
+.tile .ic svg{width:23px;height:23px}
+.tile .tx{min-width:0;flex:1}
+.tile .nm{font-weight:800;font-size:14.5px;line-height:1.25}
+.tile .sub{font-size:12px;color:var(--muted);line-height:1.35;margin-top:2px}
+.badge{
+  flex:0 0 auto;font-size:11px;font-weight:800;background:var(--accent-soft);color:var(--ink);
+  border-radius:999px;padding:3px 8px;white-space:nowrap;
+}
+.badge.teal{background:var(--teal-soft)}
+.empty-note{color:var(--muted);font-size:14px;line-height:1.55;padding:10px 6px}
+.resinfo{
+  background:var(--teal-soft);border-radius:14px;padding:11px 13px;margin-bottom:12px;font-size:13px;line-height:1.5;
+}
+.resinfo b{font-size:14.5px}
+.toggle{
+  width:100%;border:1.5px dashed var(--line);background:transparent;border-radius:12px;padding:8px;
+  font-weight:800;font-size:13px;color:var(--muted);margin-bottom:10px;
+}
+.toggle:hover{color:var(--ink);border-color:var(--accent)}
+
+/* ---------- detail / recipe ---------- */
+.detail{
+  margin-top:16px;background:var(--panel);border:1.5px solid var(--line);border-radius:22px;
+  box-shadow:var(--shadow);padding:20px 22px;
+}
+.detail-grid{display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:26px}
+.d-title{display:flex;gap:14px;align-items:center}
+.d-title .ic{
+  flex:0 0 62px;width:62px;height:62px;border-radius:17px;display:flex;align-items:center;justify-content:center;
+  background:var(--csoft,var(--accent-soft));color:var(--c,var(--accent));
+}
+.d-title .ic svg{width:36px;height:36px}
+.d-title h3{margin:0;font-family:"Cormorant Garamond",serif;font-size:33px;line-height:1.05}
+.d-where{color:var(--muted);font-size:13px;font-weight:700;margin-top:4px}
+.d-desc{line-height:1.6;font-size:15px;margin:14px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.meta span{background:var(--panel2);border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.skillbar{margin-top:16px}
+.skillbar .lab{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:6px}
+.skillbar .track{height:10px;border-radius:99px;background:var(--panel2);border:1.5px solid var(--line);position:relative;overflow:hidden}
+.skillbar .fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--teal),var(--accent));border-radius:99px}
+.recipe h4{margin:2px 0 12px;font-family:"Cormorant Garamond",serif;font-size:25px}
+.ings{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.ing{
+  display:flex;gap:10px;align-items:center;background:var(--card);border:1.5px solid var(--line);
+  border-radius:15px;padding:9px 14px 9px 9px;text-align:left;
+}
+.ing:hover{border-color:var(--accent);background:var(--sel)}
+.ing .ic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--csoft,var(--teal-soft));color:var(--c,var(--teal))}
+.ing .ic svg{width:24px;height:24px}
+.ing .qty{font-size:19px;font-weight:800;color:var(--accent)}
+.ing .nm{font-weight:800;font-size:14px;line-height:1.2}
+.ing .sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.plus{align-self:center;font-size:20px;font-weight:800;color:var(--muted)}
+.equals{align-self:center;font-size:22px;font-weight:800;color:var(--accent)}
+.result-chip{align-self:center;font-weight:800;background:var(--sel);border:1.5px solid var(--accent);border-radius:15px;padding:12px 16px}
+.recipe-note{color:var(--muted);font-size:13px;line-height:1.55;margin-top:14px}
+.chain{margin-top:16px;border-top:1.5px dashed var(--line);padding-top:13px;font-size:13.5px;line-height:1.7;color:var(--muted)}
+.chain b{color:var(--ink)}
+.chain button{border:0;background:none;padding:2px 4px;font-weight:800;color:var(--teal);text-decoration:underline;text-underline-offset:3px;min-height:32px}
+
+/* ---------- skills ---------- */
+.skills{
+  margin-top:16px;background:var(--panel);border:1.5px solid var(--line);border-radius:22px;
+  box-shadow:var(--shadow);padding:20px 22px;scroll-margin-top:14px;
+}
+.skills h3{margin:0;font-family:"Cormorant Garamond",serif;font-size:33px;line-height:1.05}
+.skills .lead{color:var(--muted);line-height:1.55;font-size:14.5px;margin:8px 0 4px;max-width:820px}
+.skills .lead b{color:var(--ink)}
+.skill-group{font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:20px 2px 9px}
+.skill-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(308px,1fr));gap:10px}
+.skill-card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;overflow:hidden}
+.skill-card.open{grid-column:1/-1;border-color:var(--accent);background:var(--sel)}
+.skill-head{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:12px 13px}
+.skill-head .ic{
+  flex:0 0 42px;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:var(--csoft,var(--teal-soft));color:var(--c,var(--teal));
+}
+.skill-head .ic svg{width:24px;height:24px}
+.skill-head .tx{flex:1;min-width:0}
+.skill-head .nm{font-weight:800;font-size:15.5px;line-height:1.25}
+.skill-head .how,.skill-head .gives{display:block;font-size:12.5px;line-height:1.45;margin-top:3px;color:var(--muted)}
+.skill-head .how b,.skill-head .gives b{color:var(--ink)}
+.skill-head .chev{flex:0 0 auto;color:var(--muted);font-weight:800;font-size:17px;line-height:1.2}
+.skill-body{display:none;padding:2px 16px 15px 66px}
+.skill-card.open .skill-body{display:block}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:6px 0 12px}
+.tier{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px;line-height:1.45}
+.tier b{color:var(--accent);font-size:14px}
+.skill-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;font-weight:700;color:var(--muted)}
+.skill-links button{
+  border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 13px;font-weight:800;font-size:13px;
+}
+.skill-links button:hover{border-color:var(--accent)}
+.quick button.skills-btn{background:var(--accent-soft);border-color:var(--accent)}
+
+.quick button.buffs-btn{background:var(--teal-soft);border-color:var(--teal)}
+.buffbox{margin-top:14px;background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:16px;padding:13px 15px}
+.buffbox .bt{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.buffbox .bfx{font-size:16.5px;font-weight:800;line-height:1.4;margin-top:3px}
+.buffbox .bnote{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:5px}
+.buffs{
+  margin-top:16px;background:var(--panel);border:1.5px solid var(--line);border-radius:22px;
+  box-shadow:var(--shadow);padding:20px 22px;scroll-margin-top:14px;
+}
+.buffs h3{margin:0;font-family:"Cormorant Garamond",serif;font-size:33px;line-height:1.05}
+.buffs .lead{color:var(--muted);line-height:1.55;font-size:14.5px;margin:8px 0 4px;max-width:860px}
+.buffs .lead b{color:var(--ink)}
+.buff-rules{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 2px}
+.rule{background:var(--teal-soft);border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55}
+.rule b{display:block;font-size:15px;margin-bottom:3px}
+.buff-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(308px,1fr));gap:10px}
+.buff-card{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 13px}
+.buff-card:hover{border-color:var(--accent);background:var(--sel)}
+.buff-card .ic{flex:0 0 42px;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--csoft,var(--teal-soft));color:var(--c,var(--teal))}
+.buff-card .ic svg{width:24px;height:24px}
+.buff-card .tx{flex:1;min-width:0}
+.buff-card .top-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.buff-card .nm{font-weight:800;font-size:15px;line-height:1.25}
+.buff-card .fx{display:block;font-weight:700;font-size:13.5px;line-height:1.45;margin-top:3px}
+.buff-card .sub{display:block;font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:3px}
+@media (max-width:900px){.buff-rules{grid-template-columns:1fr}}
+@media (max-width:680px){.buffs{padding:16px}.buff-grid{grid-template-columns:1fr}}
+
+@media (max-width:1180px){
+  .board{grid-template-columns:1fr 1fr}
+  .colbody{max-height:520px;min-height:0}
+}
+@media (max-width:680px){
+  .wrap{padding:12px 10px 34px}
+  .board{grid-template-columns:1fr}
+  .colbody{max-height:none;overflow:visible}
+  .detail-grid{grid-template-columns:1fr;gap:18px}
+  .detail{padding:16px}
+  .skills{padding:16px}
+  .skill-grid{grid-template-columns:1fr}
+  .skill-body{padding-left:16px}
+  .stats{display:none}
+  .hint{font-size:14px}
+}
+</style>
+</head>
+<body>
+
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<g id="i-ore" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18 L7 8 L13 4 L20 9 L19 18 Z"/><circle cx="10" cy="12" r="1.4" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/></g>
+<g id="i-gem" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 4h10l3 5-8 11L4 9Z"/><path d="M4 9h16M12 20L8.5 9l2-5M12 20l3.5-11-2-5"/></g>
+<g id="i-log" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 7h10v10H9"/><circle cx="9" cy="12" r="5"/><circle cx="9" cy="12" r="2"/></g>
+<g id="i-leaf" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15Z"/><path d="M5 19C8 14 12 10 17 7"/></g>
+<g id="i-hide" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 3c1 3-1 4-3 5 2 2 1 4-1 6 3 1 3 3 4 6 2-2 6-2 8 0 1-3 1-5 4-6-2-2-3-4-1-6-2-1-4-2-3-5-2 2-6 2-8 0Z"/></g>
+<g id="i-fish" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 12c3-4 7-6 11-6 3 0 5 2 7 6-2 4-4 6-7 6-4 0-8-2-11-6Z"/><circle cx="8" cy="11" r="1.2" fill="currentColor"/><path d="M17 8l4-3v14l-4-3"/></g>
+<g id="i-meat" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4a6 6 0 1 1-6 9L5 17"/><circle cx="5" cy="19" r="2"/><circle cx="8" cy="16.5" r="2"/></g>
+<g id="i-feather" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-6 0-13 5-15 14l-1 2 2-1C15 17 20 10 20 4Z"/><path d="M4 20C7 14 12 9 18 6"/></g>
+<g id="i-wool" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="14" r="4"/><circle cx="14" cy="10" r="5"/><circle cx="17" cy="16" r="3.5"/></g>
+<g id="i-sword" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L16 8M14 4l6 6-3 1-4-4Z"/><path d="M13 11l-2-2M4 16l4 4M6 14l4 4"/></g>
+<g id="i-axe" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21L15 6"/><path d="M11 4c4-1 8 1 9 5-3 2-7 2-10 0Z"/></g>
+<g id="i-pick" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10"/><path d="M3 8c5-4 13-4 18 0-3-1-5 0-7 2M3 8c2 2 4 3 6 3"/></g>
+<g id="i-bow" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3c5 5 5 13 0 18"/><path d="M7 3v18M7 12h13M16 8l4 4-4 4"/></g>
+<g id="i-arrow" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L18 6M13 5h6v6M4 15v5h5"/></g>
+<g id="i-shield" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6Z"/><path d="M12 3v18"/></g>
+<g id="i-helmet" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 0 1 16 0Z"/><path d="M3 17h18M12 9V5M8 17v3M16 17v3"/></g>
+<g id="i-potion" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4M11 3v5l-4 6a5 5 0 0 0 4 7h2a5 5 0 0 0 4-7l-4-6V3"/><path d="M8.5 15h7"/></g>
+<g id="i-food" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0Z"/><path d="M9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/></g>
+<g id="i-scroll" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7"/><path d="M7 4a2 2 0 1 0 0 4h13M7 20a2 2 0 1 1 0-4h11"/></g>
+<g id="i-ring" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="15" r="6"/><path d="M9 6l3-3 3 3-3 4Z"/></g>
+<g id="i-bag" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5Z"/><path d="M9 8a3 3 0 0 1 6 0"/></g>
+<g id="i-shirt" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4L4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0Z"/></g>
+<g id="i-house" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 9v11h12V9M10 20v-6h4v6"/></g>
+<g id="i-saddle" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15c2-5 5-7 8-7s6 2 8 7c-5 2-11 2-16 0Z"/><path d="M8 15v5M16 15v5M6 20h4M14 20h4"/></g>
+<g id="i-whistle" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="6"/><path d="M14 10l7-4v5h-5"/></g>
+<g id="i-music" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></g>
+<g id="i-lock" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></g>
+<g id="i-hammer" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L14 10"/><path d="M12 4l8 8-3 3-8-8Z"/></g>
+<g id="i-chest" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 10a8 5 0 0 1 16 0Z"/><path d="M4 10h16v9H4Z"/><path d="M10 10h4v4h-4Z"/></g>
+<g id="i-flame" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3c1 4-4 6-4 11a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5 0 2-1 3-2 3 1-3 0-6-1-9Z"/></g>
+<g id="i-heart" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20Z"/></g>
+<g id="i-star" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8Z"/></g>
+<g id="i-dragon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 1 9-1 11-6l3-7-5 2C10 6 6 8 5 12l-2 1 3 2c-1 1-2 3-2 4Z"/><circle cx="15" cy="9" r="1" fill="currentColor"/><path d="M8 13c-2-3-1-6 2-8"/></g>
+<g id="i-search" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></g>
+<g id="i-tool" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6a4 4 0 0 1 5-4l-2.5 2.5L18 7l2-1a4 4 0 0 1-5.5 4L6 18.5a2.1 2.1 0 0 1-3-3L11.5 7A4 4 0 0 1 14 6Z"/></g>
+<g id="i-wall" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6M20 20V6M4 6h16M4 20h16M4 11h16M4 15.5h16M9 6v5M15 6v5M12 11v4.5M8 15.5V20M16 15.5V20"/></g>
+<g id="i-roof" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13L12 4l9 9M6 11v8h12v-8M10 19v-5h4v5"/></g>
+<g id="i-window" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="1"/><path d="M12 4v16M5 12h14"/></g>
+<g id="i-tile" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 4 0M4 14a3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 4 0M4 20a3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 4 0"/></g>
+<g id="i-foundation" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16M5 10v5h14v-5M3 20h18M8 15v5M16 15v5"/></g>
+<g id="i-chimney" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21V8h6v13M7 8h10M9 13h6M9 17h6M12 5c0-1.5 2-1.5 2-3"/></g>
+<g id="i-beam" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17L17 4M7 20l-3-3L17 4l3 3Z"/></g>
+<g id="i-eye" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 12c3-5 6-7 9-7s6 2 9 7c-3 5-6 7-9 7s-6-2-9-7Z"/><circle cx="12" cy="12" r="3"/></g>
+<g id="i-sprout" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4-3-6-8-6 0 5 3 7 8 6ZM12 10c0-4 3-6 8-6 0 5-3 7-8 6Z"/></g>
+<g id="i-wing" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c1-8 6-14 16-16-1 4-3 6-6 7 2 0 4 0 6-1-2 5-7 9-13 9Z"/><path d="M4 20c3-5 7-9 12-11"/></g>
+</defs>
+</svg>
+
+<main class="wrap">
+  <div class="top">
+    <div class="hint"><b>Нажми на ресурс</b> — увидишь, каким профессиям он нужен. Дальше жми профессию, категорию и предмет — появится рецепт. <b>Еда и зелья дают баффы на время</b>, список всех навыков — кнопки ниже.</div>
+    <div class="searchbox">
+      <svg class="sicon"><use href="#i-search"/></svg>
+      <input id="search" type="search" placeholder="Найти: бафф, навык, стена, седло, кирка…" autocomplete="off" aria-label="Поиск по карте">
+      <div class="results" id="results"></div>
+    </div>
+  </div>
+
+  <div class="quick" id="quick"></div>
+  <div class="path" id="path"></div>
+
+  <section class="board" id="board">
+    <div class="col" id="col-res">
+      <div class="colhead"><span class="num">1</span><h2>Ресурсы</h2><p>Что добываем в мире</p></div>
+      <div class="colbody" id="body-res"></div>
+    </div>
+    <div class="col" id="col-prof">
+      <div class="colhead"><span class="num">2</span><h2>Профессии</h2><p>Кому нужен выбранный ресурс</p></div>
+      <div class="colbody" id="body-prof"></div>
+    </div>
+    <div class="col" id="col-cat">
+      <div class="colhead"><span class="num">3</span><h2>Категории</h2><p>Что умеет профессия</p></div>
+      <div class="colbody" id="body-cat"></div>
+    </div>
+    <div class="col" id="col-item">
+      <div class="colhead"><span class="num">4</span><h2>Предметы</h2><p>Нажми — ниже появится рецепт</p></div>
+      <div class="colbody" id="body-item"></div>
+    </div>
+  </section>
+
+  <section class="detail" id="detail"></section>
+
+  <section class="buffs" id="buffs"></section>
+
+  <section class="skills" id="skills"></section>
+</main>
+
+<script>
+/* ================= DATA =================
+   Упрощённая механика в духе Ultima Online:
+   навыки 0–100 качаются использованием, видов ресурсов мало. */
+
+var RES_GROUPS = [
+  {name:"Руда, камень и глина", color:"#8a6d3b", soft:"#efe3c8", items:[
+    ["ore_iron","Железная руда","ore","Горы и шахты","Кирка"],
+    ["ore_copper","Медная руда","ore","Холмы, неглубокие жилы","Кирка"],
+    ["ore_gold","Золотая руда","ore","Глубокие шахты, редко","Кирка"],
+    ["stone","Камень","ore","Скалы и русла рек","Кирка"],
+    ["coal","Уголь","ore","Шахты, сгоревшие деревья","Кирка"],
+    ["clay","Глина","ore","Берега рек и озёр","Лопата"],
+    ["sand","Песок","ore","Берега и песчаные отмели","Лопата"]
+  ]},
+  {name:"Дерево", color:"#4c7a45", soft:"#dcebd2", items:[
+    ["wood_pine","Сосна","log","Обычный лес","Топор дровосека"],
+    ["wood_oak","Дуб","log","Старый лес, реже сосны","Топор дровосека"],
+    ["wood_magic","Лунное дерево","log","Светится ночью, очень редко","Топор дровосека"]
+  ]},
+  {name:"Кожа и чешуя", color:"#9a5b33", soft:"#f0ddc9", items:[
+    ["leather","Кожа","hide","Олени, волки и другая дичь","Нож для кожи"],
+    ["leather_thick","Толстая кожа","hide","Кабаны и медведи","Нож для кожи"],
+    ["scale","Драконья чешуя","dragon","Дракон сбрасывает при линьке","Собирать у стойла"]
+  ]},
+  {name:"Травы и реагенты", color:"#3d7a6e", soft:"#d2e9e1", items:[
+    ["herb_heal","Лечебная трава","leaf","Луга и опушки","Руками"],
+    ["herb_poison","Ядовитый корень","leaf","Болота и тёмные места","Руками, осторожно"],
+    ["herb_mandrake","Мандрагора","leaf","Старые кладбища и руины","Руками, ночью"],
+    ["herb_moon","Лунный цветок","leaf","Раскрывается только ночью","Руками, ночью"]
+  ]},
+  {name:"Прочее", color:"#5b6f9e", soft:"#dde4f2", items:[
+    ["wool","Шерсть","wool","Овцы","Ножницы"],
+    ["feather","Перья","feather","Птицы и курятники","Руками"],
+    ["bone","Кость","star","Скелеты и павшие звери","Руками"],
+    ["crystal","Кристалл","gem","Пещеры, светится в темноте","Кирка"],
+    ["fish","Рыба","fish","Реки и озёра","Удочка"],
+    ["meat","Мясо","meat","Дичь и кабаны","Нож для кожи"],
+    ["wheat","Пшеница","leaf","Поля у деревни","Серп или руками"],
+    ["straw","Солома","leaf","Остаётся после уборки пшеницы","Руками на поле"],
+    ["honey","Мёд","heart","Ульи в лесу","Руками, пчёлы против"]
+  ]}
+];
+
+/* item: [id, name, icon, skill, desc, [[ingredientId, qty],...]]  (qty 0 = нужен, но не тратится) */
+var PROFS = [
+{id:"smith",name:"Кузнец",icon:"hammer",color:"#a05a2c",soft:"#f2dfc9",station:"Кузница и наковальня",desc:"Мечи, топоры, броня и инструменты",cats:[
+ {id:"sm_mat",name:"Слитки и материалы",icon:"ore",items:[
+   ["iron_ingot","Железный слиток","ore",0,"Основа почти всего железного.",[["ore_iron",2],["coal",1]]],
+   ["copper_ingot","Медный слиток","ore",0,"Мягкий металл для первых вещей и отмычек.",[["ore_copper",2],["coal",1]]],
+   ["gold_ingot","Золотой слиток","ore",40,"Для украшений и парадных вещей.",[["ore_gold",2],["coal",1]]],
+   ["nails","Гвозди","tool",5,"Получается 10 штук. Нужны плотнику для строительства.",[["iron_ingot",1]]],
+      ["chain","Цепь","tool",25,"Для ворот загона и поводка зверя.",[["iron_ingot",3]]],
+   ["glass","Стекло","window",20,"Плавится из песка в печи. Для окон в стенах дома.",[["sand",2],["coal",1]]]
+ ]},
+ {id:"sm_weap",name:"Оружие",icon:"sword",items:[
+   ["copper_sword","Медный меч","sword",0,"Первый меч новичка.",[["copper_ingot",3],["wood_pine",1]]],
+   ["iron_sword","Железный меч","sword",30,"Надёжный меч на каждый день.",[["iron_ingot",3],["wood_oak",1]]],
+   ["battle_axe","Боевой топор","axe",35,"Медленнее меча, но бьёт больнее.",[["iron_ingot",4],["wood_oak",1]]],
+   ["dagger","Кинжал","sword",10,"Быстрый и тихий, любят разведчики.",[["iron_ingot",1],["wood_pine",1]]],
+   ["spear","Копьё","arrow",20,"Держит врага и кабана на расстоянии.",[["iron_ingot",2],["wood_oak",2]]],
+   ["gold_sword","Парадный меч","sword",70,"Красивый, с кристаллом в рукояти.",[["iron_ingot",3],["gold_ingot",1],["crystal",1]]]
+ ]},
+ {id:"sm_armor",name:"Броня",icon:"shield",items:[
+   ["iron_helmet","Железный шлем","helmet",25,"Защищает голову от энтов и камней.",[["iron_ingot",3]]],
+   ["iron_chest","Железный нагрудник","shield",40,"Тяжёлый, зато надёжный.",[["iron_ingot",6],["leather",2]]],
+   ["iron_shield","Железный щит","shield",30,"Дубовая основа, железная окантовка.",[["iron_ingot",2],["planks_oak",2]]]
+ ]},
+ {id:"sm_tools",name:"Инструменты",icon:"pick",items:[
+   ["pickaxe","Кирка","pick",0,"Добывать руду, камень и кристаллы.",[["iron_ingot",3],["wood_pine",2]]],
+   ["wood_axe","Топор дровосека","axe",0,"Рубить сосну, дуб и лунное дерево.",[["iron_ingot",2],["wood_pine",2]]],
+   ["skin_knife","Нож для кожи","sword",0,"Срезать кожу и мясо с добычи.",[["iron_ingot",1],["wood_pine",1]]],
+   ["hammer_tool","Молоток","hammer",5,"Строить и чинить постройки.",[["iron_ingot",2],["wood_pine",1]]],
+      ["shovel","Лопата","tool",5,"Копать глину и песок для строительства.",[["iron_ingot",2],["wood_pine",1]]],
+   ["lockpick","Отмычка","lock",15,"Открывать замки в руинах. Разведчики оценят.",[["copper_ingot",1]]]
+ ]},
+ {id:"sm_dragon",name:"Для драконов",icon:"dragon",items:[
+   ["dragon_helmet","Шлем для дракона","helmet",55,"Железный шлем с кожаными ремнями, не мешает рогам.",[["iron_ingot",6],["leather_thick",2],["scale",1]]],
+   ["dragon_armor","Броня для дракона","shield",65,"Нагрудная броня: чешуя поверх железа.",[["iron_ingot",8],["scale",4],["leather_thick",2]]],
+   ["saddle_frame","Каркас седла","saddle",35,"Железно-дубовая основа, портной обтянет кожей.",[["iron_ingot",2],["planks_oak",2]]],
+   ["claw_caps","Накладки на когти","star",45,"Когти бьют сильнее и не тупятся о камень.",[["iron_ingot",2],["leather",2]]]
+ ]}
+]},
+{id:"carpenter",name:"Плотник",icon:"log",color:"#4c7a45",soft:"#dcebd2",station:"Верстак",desc:"Луки, мебель, стены и крыша",cats:[
+ {id:"cp_mat",name:"Доски и материалы",icon:"log",items:[
+   ["planks_pine","Сосновые доски","log",0,"Получается 2 штуки. Лёгкие доски для мебели и построек.",[["wood_pine",1]]],
+   ["planks_oak","Дубовые доски","log",20,"Получается 2 штуки. Прочные, для луков, щитов и стойла.",[["wood_oak",1]]],
+   ["planks_magic","Лунные доски","log",60,"Светятся в темноте, для волшебных вещей.",[["wood_magic",1]]],
+   ["beam","Балка","beam",15,"Получается 2 штуки. Несущие балки для стен и каркаса крыши.",[["wood_oak",1]]],
+   ["brick","Кирпич","wall",15,"Получается 2 штуки. Обжигается из глины, для каменных стен и трубы.",[["clay",2],["coal",1]]],
+   ["tile","Черепица","tile",35,"Получается 2 штуки. Обжигается из глины, для черепичной крыши.",[["clay",2],["coal",1]]]
+ ]},
+ {id:"cp_bows",name:"Луки и стрелы",icon:"bow",items:[
+   ["short_bow","Короткий лук","bow",10,"Быстрый лук для охоты.",[["planks_pine",2],["bowstring",1]]],
+   ["long_bow","Длинный лук","bow",40,"Дальнобойный, из дуба.",[["planks_oak",2],["bowstring",1]]],
+   ["magic_bow","Лунный лук","bow",75,"Стрелы светятся и летят дальше.",[["planks_magic",2],["bowstring",1],["crystal",1]]],
+   ["arrows","Стрелы","arrow",5,"Получается 10 штук. Сосна, перья и железный наконечник.",[["wood_pine",1],["feather",2],["iron_ingot",1]]]
+ ]},
+ {id:"cp_build",name:"Мебель",icon:"house",items:[
+   ["table","Стол","house",5,"Обычный деревянный стол.",[["planks_pine",3]]],
+   ["bench","Скамейка","house",0,"Можно сидеть у костра.",[["planks_pine",2]]],
+   ["chest","Сундук","chest",15,"Хранить добычу дома.",[["planks_oak",3],["iron_ingot",1]]],
+   ["door","Дверь","house",20,"С железными петлями и ручкой.",[["planks_oak",3],["iron_ingot",1]]],
+   ["bed","Кровать","house",25,"Спать и восстанавливать силы.",[["planks_pine",4],["wool",3]]],
+   ["fence","Забор","house",10,"Получается 4 секции. Огородить двор и загон.",[["planks_pine",2],["nails",1]]]
+ ]},
+ {id:"cp_walls",name:"Стены дома",icon:"wall",items:[
+   ["foundation","Фундамент","foundation",15,"Каменное основание: дом не проседает и не мокнет снизу. С него начинается любой дом.",[["stone",6],["clay",2]]],
+   ["wall_wood","Деревянная стена","wall",10,"Самая простая стена из сосновых досок. Ставится на фундамент.",[["planks_pine",4],["nails",1]]],
+   ["wall_log","Бревенчатая стена","log",20,"Тёплая стена из брёвен, щели утеплены шерстью. Зимой в таком доме не холодно.",[["wood_pine",5],["wool",1]]],
+   ["wall_half","Фахверковая стена","wall",35,"Дубовый каркас, а между балками глина с соломой. Красивая и прочная, как в старой деревне.",[["beam",2],["clay",3],["straw",1]]],
+   ["wall_stone","Каменная стена","wall",40,"Кирпичная стена на глиняном растворе. Самая прочная, огонь ей не страшен.",[["brick",4],["clay",1]]],
+   ["wall_window","Стена с окном","window",25,"Стена со стеклянным окном: внутри светло, а ночью светятся окна.",[["planks_pine",3],["glass",1],["nails",1]]],
+   ["wall_door","Стена с дверным проёмом","house",15,"Стена с проёмом под дверь. Сама дверь делается отдельно, в мебели.",[["planks_pine",3],["nails",1]]],
+   ["corner_post","Угловой столб","beam",15,"Держит две стены на углу дома, чтобы не разъехались.",[["beam",1],["nails",1]]]
+ ]},
+ {id:"cp_roof",name:"Крыша и дом целиком",icon:"roof",items:[
+   ["roof_frame","Каркас крыши","beam",20,"Стропила из балок: на них кладётся солома, гонт или черепица.",[["beam",3],["nails",1]]],
+   ["roof_thatch","Соломенная крыша","roof",15,"Дешёвая и тёплая, но боится огня. Первая крыша новичка.",[["roof_frame",1],["straw",6]]],
+   ["roof_shingle","Деревянная крыша (гонт)","roof",30,"Крыша из тонких сосновых дощечек. Не протекает и долго служит.",[["roof_frame",1],["planks_pine",5],["nails",2]]],
+   ["roof_tile","Черепичная крыша","tile",50,"Красивая и самая долговечная. Огонь дракона ей не страшен.",[["roof_frame",1],["tile",6],["nails",1]]],
+   ["roof_ridge","Конёк крыши","roof",35,"Верхняя планка на стыке скатов, чтобы дождь не заливал внутрь.",[["planks_oak",2],["tile",1]]],
+   ["chimney","Труба (дымоход)","chimney",45,"Кирпичная труба для печи и камина, выходит сквозь крышу.",[["brick",4],["clay",1]]],
+   ["house_small","Маленький дом целиком","house",45,"Собирается из готовых частей: фундамент, четыре стены, крыша и дверь.",[["foundation",1],["wall_wood",2],["wall_window",1],["wall_door",1],["roof_shingle",1],["door",1]]],
+   ["house_half","Фахверковый дом целиком","house",65,"Дом как в тёплой старой деревне: фахверковые стены, черепичная крыша и труба.",[["foundation",1],["wall_half",2],["wall_window",1],["wall_door",1],["roof_tile",1],["door",1],["chimney",1]]]
+ ]},
+ {id:"cp_dragon",name:"Строительство для драконов",icon:"dragon",items:[
+   ["dragon_stable","Стойло дракона","house",45,"Дом для дракона, собирается как настоящий: фундамент, стены, крыша и тёплая подстилка.",[["foundation",1],["wall_log",3],["roof_shingle",1],["planks_oak",4],["wool",4]]],
+   ["dragon_perch","Насест","log",30,"Высокий столб, дракон любит смотреть сверху.",[["wood_oak",3],["planks_oak",2]]],
+   ["dragon_feeder","Кормушка","chest",20,"Сюда кладут мясо и лакомства.",[["planks_pine",3],["iron_ingot",1]]],
+   ["dragon_gate","Ворота загона","house",40,"Большие ворота на цепи, дракон не выберется сам.",[["planks_oak",6],["chain",1],["nails",1]]],
+   ["dragon_platform","Взлётная площадка","star",50,"Ровная площадка, с которой удобно взлетать.",[["planks_oak",8],["stone",8],["nails",2]]],
+   ["dragon_nest","Гнездо","heart",25,"Мягкое гнездо для малыша и яиц.",[["wood_pine",3],["wool",5],["feather",6]]]
+ ]},
+ {id:"cp_tools",name:"Инструменты и прочее",icon:"tool",items:[
+   ["fishing_rod","Удочка","fish",5,"Ловить рыбу в реках и озёрах.",[["wood_pine",1],["bowstring",1]]],
+   ["staff","Посох","star",30,"Для мага, с кристаллом наверху.",[["wood_oak",2],["crystal",1]]],
+   ["torch","Факел","flame",0,"Получается 3 штуки. Свет в пещерах и ночью.",[["wood_pine",1],["coal",1]]],
+   ["wood_shield","Деревянный щит","shield",10,"Лёгкий щит новичка.",[["planks_pine",3]]]
+ ]}
+]},
+{id:"tailor",name:"Портной и кожевник",icon:"shirt",color:"#9a5b33",soft:"#f0ddc9",station:"Швейный стол",desc:"Одежда, кожаная броня, седло",cats:[
+ {id:"tl_mat",name:"Материалы",icon:"hide",items:[
+   ["tanned","Выделанная кожа","hide",5,"Мягкая кожа для одежды и сумок.",[["leather",2]]],
+   ["tanned_thick","Выделанная толстая кожа","hide",30,"Для брони и седла дракона.",[["leather_thick",2]]],
+   ["cloth","Ткань","wool",5,"Ткётся из шерсти.",[["wool",3]]],
+   ["thread","Нитки","wool",0,"Нужны почти для всего шитья.",[["wool",1]]],
+   ["bowstring","Тетива","bow",10,"Для луков и удочек.",[["wool",2]]]
+ ]},
+ {id:"tl_clothes",name:"Одежда",icon:"shirt",items:[
+   ["tunic","Туника","shirt",10,"Простая и удобная одежда.",[["cloth",3],["thread",1]]],
+   ["cloak","Плащ","shirt",25,"Тёплый, с капюшоном от дождя.",[["cloth",4],["thread",1]]],
+   ["boots","Сапоги","shirt",15,"Кожаные, для долгих дорог.",[["tanned",2],["thread",1]]],
+   ["hat","Шляпа","shirt",5,"От солнца в степи.",[["cloth",2],["thread",1]]]
+ ]},
+ {id:"tl_armor",name:"Кожаная броня",icon:"shield",items:[
+   ["leather_chest","Кожаный нагрудник","shield",25,"Лёгкий, не мешает бегать и стрелять.",[["tanned",5],["thread",1]]],
+   ["leather_helmet","Кожаный шлем","helmet",15,"Мягкий шлем охотника.",[["tanned",2]]],
+   ["gloves","Перчатки","shirt",10,"Руки не мёрзнут и не царапаются.",[["tanned",1],["thread",1]]]
+ ]},
+ {id:"tl_bags",name:"Сумки",icon:"bag",items:[
+   ["bag","Сумка","bag",10,"Носить добычу с собой.",[["tanned",3],["thread",1]]],
+   ["backpack","Рюкзак","bag",30,"Вместительный, для дальних походов.",[["tanned_thick",3],["thread",2]]],
+   ["quiver","Колчан","arrow",15,"Стрелы под рукой, не гремят.",[["tanned",2]]]
+ ]},
+ {id:"tl_dragon",name:"Для драконов",icon:"dragon",items:[
+   ["saddle","Седло для дракона","saddle",50,"Толстая кожа на железном каркасе, с шерстяной подкладкой. Без него не полетаешь.",[["tanned_thick",4],["saddle_frame",1],["wool",3],["thread",2]]],
+   ["bridle","Уздечка","saddle",35,"Чтобы дракон слушался в полёте.",[["tanned",2],["iron_ingot",1]]],
+   ["dragon_blanket","Попона","shirt",20,"Тёплая накидка на холодные ночи.",[["cloth",5],["wool",2]]],
+   ["saddlebags","Седельные сумки","bag",40,"Груз на боках дракона в дальнем пути.",[["tanned_thick",3],["thread",1]]],
+   ["dragon_collar","Ошейник дракона","ring",30,"С кристаллом, дракон светится в темноте.",[["tanned",2],["crystal",1]]]
+ ]}
+]},
+{id:"alchemist",name:"Алхимик",icon:"potion",color:"#3d7a6e",soft:"#d2e9e1",station:"Алхимический стол",desc:"Зелья, яды и эликсиры",cats:[
+ {id:"al_potions",name:"Зелья",icon:"potion",items:[
+   ["heal_potion","Зелье лечения","heart",10,"Восстанавливает здоровье.",[["herb_heal",2]]],
+   ["mana_potion","Зелье маны","star",25,"Восстанавливает ману для заклинаний.",[["herb_moon",1],["crystal",1]]],
+   ["speed_potion","Зелье скорости","flame",30,"Бежать быстрее ветра, ненадолго.",[["herb_heal",1],["herb_moon",1]]],
+   ["strength_potion","Зелье силы","sword",35,"Сильный бафф урона перед боем. Ядовитый корень в малой дозе бодрит, а не травит.",[["herb_poison",1],["herb_heal",1]]],
+   ["defense_potion","Зелье защиты","shield",40,"Кожа становится твёрдой, как кость. Бафф защиты перед тяжёлым боем.",[["bone",1],["herb_heal",1]]],
+   ["accuracy_potion","Зелье меткости","bow",45,"Глаза видят острее, рука не дрожит. Бафф для лучника.",[["herb_moon",1],["feather",1]]],
+   ["invis_potion","Зелье невидимости","star",60,"Тебя не видно, пока не ударишь.",[["herb_moon",2],["herb_mandrake",1]]],
+   ["antidote","Противоядие","heart",20,"Снимает яд и отравление.",[["herb_heal",1],["herb_poison",1]]]
+ ]},
+ {id:"al_poison",name:"Яды и бомбы",icon:"flame",items:[
+   ["poison","Яд для оружия","potion",35,"Мажется на меч или стрелы.",[["herb_poison",2]]],
+   ["fire_bomb","Огненная бомба","flame",45,"Взрывается огнём. Осторожно с лесом!",[["coal",2],["herb_poison",1]]],
+   ["smoke_bomb","Дымовая бомба","star",25,"Дым, чтобы убежать от погони.",[["coal",1],["herb_heal",1]]]
+ ]},
+ {id:"al_dragon",name:"Алхимия для драконов",icon:"dragon",items:[
+   ["dragon_heal","Зелье лечения дракона","heart",30,"Большая порция, дракону обычной мало.",[["herb_heal",5],["honey",1]]],
+   ["growth_potion","Зелье роста","star",70,"Дракон растёт быстрее. Редкое и сильное зелье.",[["herb_mandrake",2],["herb_moon",2],["crystal",1]]],
+   ["fire_resist","Зелье огнестойкости","flame",40,"Огонь дракона не обжигает всадника.",[["herb_moon",1],["scale",1]]],
+   ["calm_potion","Успокоительное","heart",20,"Дикий зверь становится спокойнее, легче приручить кабана или медведя.",[["herb_heal",2],["honey",1]]]
+ ]},
+ {id:"al_other",name:"Прочее",icon:"tool",items:[
+   ["weapon_oil","Масло для меча","sword",15,"Меч дольше не тупится.",[["herb_heal",1],["coal",1]]],
+   ["dye","Краска для одежды","shirt",10,"Перекрасить тунику или плащ.",[["herb_poison",1],["herb_moon",1]]]
+ ]}
+]},
+{id:"cook",name:"Повар",icon:"food",color:"#b07a2a",soft:"#f2e3c2",station:"Костёр или печь",desc:"Еда для героя и дракона",cats:[
+ {id:"ck_food",name:"Еда",icon:"food",items:[
+   ["grilled_meat","Жареное мясо","meat",0,"Восстанавливает силы и даёт бафф урона.",[["meat",1]]],
+   ["grilled_fish","Жареная рыба","fish",5,"Лёгкая еда, даёт бафф меткости лучнику.",[["fish",1]]],
+   ["fish_soup","Уха","fish",15,"Горячая, согревает ночью.",[["fish",2],["herb_heal",1]]],
+   ["bread","Хлеб","food",10,"Долго не портится в дороге.",[["wheat",3]]],
+   ["honey_cake","Медовый пирог","heart",25,"Вкусный, поднимает настроение: навыки качаются быстрее.",[["wheat",2],["honey",1]]],
+   ["meat_pie","Мясной пирог","food",35,"Самая сытная еда: долгий бафф здоровья перед дальним походом.",[["meat",2],["wheat",2]]]
+ ]},
+ {id:"ck_dragon",name:"Корм для дракона",icon:"dragon",items:[
+   ["dragon_treat","Лакомство дракона","heart",20,"Любимое угощение твоего дракона.",[["meat",2],["honey",1]]],
+   ["hearty_feed","Сытный корм","meat",30,"Дракон долго не голоден в полёте.",[["meat",3],["fish",2],["wheat",2]]],
+   ["baby_food","Корм для малыша","heart",10,"Мягкий корм для маленького дракончика.",[["honey",1],["wheat",1],["meat",1]]]
+ ]}
+]},
+{id:"jeweler",name:"Ювелир",icon:"gem",color:"#7a5ba6",soft:"#e4dcf2",station:"Ювелирный верстак",desc:"Кольца, амулеты, кристаллы",cats:[
+ {id:"jw_jewel",name:"Украшения",icon:"ring",items:[
+   ["copper_ring","Медное кольцо","ring",10,"Первое украшение новичка.",[["copper_ingot",1]]],
+   ["gold_ring","Золотое кольцо","ring",45,"Парадное кольцо из чистого золота.",[["gold_ingot",1]]],
+   ["crystal_amulet","Амулет с кристаллом","gem",40,"Светится и немного защищает от магии.",[["gold_ingot",1],["crystal",1]]]
+ ]},
+ {id:"jw_gems",name:"Камни",icon:"gem",items:[
+   ["cut_crystal","Огранённый кристалл","gem",35,"Сильнее обычного, для посохов и амулетов.",[["crystal",2]]]
+ ]},
+ {id:"jw_dragon",name:"Для драконов",icon:"dragon",items:[
+   ["horn_gem","Кристалл на рога","gem",50,"Украшение на рога дракона, светится ночью.",[["cut_crystal",1],["gold_ingot",1]]],
+   ["saddle_gem","Кристалл седла","saddle",55,"Вставляется в седло, дракон летит быстрее.",[["cut_crystal",1],["gold_ingot",1]]]
+ ]}
+]},
+{id:"scribe",name:"Писарь",icon:"scroll",color:"#5b6f9e",soft:"#dde4f2",station:"Письменный стол",desc:"Свитки, книги и карты",cats:[
+ {id:"sc_scrolls",name:"Свитки",icon:"scroll",items:[
+   ["heal_scroll","Свиток лечения","heart",20,"Лечит без зелья, один раз.",[["cloth",1],["herb_heal",1]]],
+   ["fire_scroll","Свиток огня","flame",40,"Огненный шар из свитка.",[["cloth",1],["coal",1],["herb_mandrake",1]]],
+   ["return_scroll","Свиток возврата","star",50,"Переносит домой, спасает в беде.",[["cloth",1],["herb_moon",1],["crystal",1]]]
+ ]},
+ {id:"sc_books",name:"Книги и карты",icon:"scroll",items:[
+   ["spellbook","Книга заклинаний","scroll",35,"Сюда записывают выученные заклинания.",[["tanned",2],["cloth",2]]],
+   ["map_item","Карта местности","scroll",15,"Открывает кусок мира на карте (M).",[["cloth",1],["coal",1]]],
+   ["dragon_journal","Дневник дракона","dragon",10,"Записывать рост и привычки своего дракона.",[["tanned",1],["cloth",1]]]
+ ]}
+]},
+{id:"tamer",name:"Дрессировщик",icon:"whistle",color:"#2e7a5b",soft:"#d2ead9",station:"Загон для зверей",desc:"Приручение птиц, кабанов и медведей",cats:[
+ {id:"tm_beasts",name:"Кого можно приручить",icon:"feather",items:[
+   ["tame_bird","Приручить птицу","feather",10,"Птица носит письма, предупреждает об опасности и сверху замечает травы и добычу.",[["bait",2],["feather",2]]],
+   ["tame_boar","Приручить кабана","meat",35,"Кабан возит груз, роет землю — находит корни и глину, и дерётся рядом с хозяином.",[["bait",3],["favorite_treat",1]]],
+   ["tame_bear","Приручить медведя","hide",60,"Медведь — сильный боец и охранник, возит самый тяжёлый груз. Приручается труднее всех.",[["favorite_treat",3],["calm_potion",1]]]
+ ]},
+ {id:"tm_food",name:"Приманки",icon:"heart",items:[
+   ["bait","Приманка","meat",0,"Дикие звери подходят ближе.",[["meat",1],["honey",1]]],
+   ["favorite_treat","Любимое лакомство","heart",25,"Кабан и медведь доверяют быстрее.",[["meat",2],["honey",1],["herb_moon",1]]]
+ ]},
+ {id:"tm_gear",name:"Снаряжение",icon:"whistle",items:[
+   ["taming_stick","Специальная палка дрессировщика","log",0,"Надень вместо оружия и подойди шагом. E — предложить приманку. Бег, удар и смена оружия пугают зверя. Палка остаётся.",[["wood_pine",1],["leather",1],["honey",1]]],
+   ["whistle","Свисток дрессировщика","whistle",15,"Зверь слышит свист издалека: птица прилетает, кабан и медведь прибегают.",[["bone",1],["wood_pine",1]]],
+   ["leash","Поводок","saddle",10,"Вести кабана или медведя за собой, чтобы не потерялся.",[["tanned",2],["chain",1]]],
+   ["training_dummy","Манекен для тренировок","shield",20,"Зверь учится атаковать по команде.",[["wood_pine",3],["wool",2]]]
+ ]},
+ {id:"tm_train",name:"Обучение зверей",icon:"star",items:[
+   ["cmd_come","Команда «Ко мне»","whistle",20,"Птица прилетает, кабан и медведь прибегают к хозяину.",[["bait",2]]],
+   ["cmd_attack","Команда «Атака»","sword",45,"Кабан или медведь атакует врага по команде. Нужен манекен для тренировок.",[["favorite_treat",2],["training_dummy",0]]],
+   ["cmd_guard","Команда «Охранять»","shield",55,"Зверь охраняет дом и загон, пока хозяина нет.",[["favorite_treat",3],["training_dummy",0]]],
+   ["cmd_fetch","Команда «Принеси»","feather",30,"Птица приносит письма и мелкие вещи, кабан выкапывает находки из земли.",[["bait",2]]]
+ ]}
+]},
+{id:"fisher",name:"Рыбак",icon:"fish",color:"#3a6ea5",soft:"#d6e4f2",station:"Берег реки или озера",desc:"Снасти и заготовки из рыбы",cats:[
+ {id:"fs_tackle",name:"Снасти",icon:"fish",items:[
+   ["fish_bait","Наживка","fish",0,"Получается 5 порций. Рыба клюёт заметно лучше.",[["wheat",1]]],
+   ["net","Сеть","bag",25,"Ловить сразу несколько рыб.",[["thread",4],["wood_pine",1]]],
+   ["fish_trap","Ловушка для рыбы","chest",30,"Ставится в воду, рыба ловится сама.",[["planks_pine",2],["thread",2]]]
+ ]},
+ {id:"fs_prep",name:"Заготовки",icon:"food",items:[
+   ["dried_fish","Сушёная рыба","fish",10,"Не портится, еда в дорогу и дракону.",[["fish",2]]],
+   ["fish_oil","Рыбий жир","potion",20,"Алхимики и повара ценят.",[["fish",3]]]
+ ]}
+]},
+{id:"bard",name:"Бард",icon:"music",color:"#a65b7a",soft:"#f2dce6",station:"Где угодно, где слушают",desc:"Инструменты и песни",cats:[
+ {id:"bd_instr",name:"Инструменты",icon:"music",items:[
+   ["lute","Лютня","music",20,"Главный инструмент барда.",[["planks_oak",2],["bowstring",2]]],
+   ["flute","Флейта","music",10,"Лёгкая, звери любят её звук.",[["wood_pine",1]]],
+   ["drum","Барабан","music",15,"Ритм для похода и праздника.",[["planks_pine",1],["tanned",1]]]
+ ]},
+ {id:"bd_songs",name:"Песни",icon:"star",items:[
+   ["song_calm","Песня спокойствия","heart",30,"Звери успокаиваются и не нападают.",[["lute",0]]],
+   ["song_brave","Песня смелости","shield",45,"Друзья рядом бьют сильнее.",[["lute",0]]]
+ ]}
+]},
+{id:"thief",name:"Разведчик",icon:"eye",color:"#5a5a6e",soft:"#e0e0e8",station:"Тень и тишина",desc:"Скрытность, разведка и замки",cats:[
+ {id:"th_tools",name:"Инструменты",icon:"lock",items:[
+   ["lockpick_set","Набор отмычек","lock",30,"Открывать сложные замки.",[["lockpick",3],["tanned",1]]],
+   ["grapple","Крюк с верёвкой","arrow",35,"Забираться на стены и скалы.",[["iron_ingot",2],["thread",3]]]
+ ]},
+ {id:"th_stealth",name:"Скрытность",icon:"star",items:[
+   ["dark_cloak","Тёмный плащ","shirt",40,"Ночью тебя почти не видно.",[["cloth",4],["dye",1]]],
+   ["soft_boots","Бесшумные сапоги","shirt",35,"Шаги не слышно даже кабану.",[["tanned",2],["wool",2]]]
+ ]}
+]}
+];
+
+/* Баффы на время: еда — слабый и долгий, зелья — сильный и короткий.
+   kind: food / potion / dfood (корм дракона) / dpotion (зелье дракону) / weapon / beast */
+var BUFFS = {
+  grilled_meat:{kind:"food",dur:"30 мин",fx:"+10% к урону в ближнем бою"},
+  grilled_fish:{kind:"food",dur:"30 мин",fx:"+10% к точности лука — стрелы реже промахиваются"},
+  fish_soup:{kind:"food",dur:"30 мин",fx:"Здоровье восстанавливается на 25% быстрее, не мёрзнешь ночью и в холодной воде"},
+  bread:{kind:"food",dur:"45 мин",fx:"+15% к выносливости: дольше бежишь и больше несёшь"},
+  honey_cake:{kind:"food",dur:"30 мин",fx:"Навыки качаются на 10% быстрее"},
+  meat_pie:{kind:"food",dur:"45 мин",fx:"+10% к максимальному здоровью"},
+  dried_fish:{kind:"food",dur:"30 мин",fx:"+5% к выносливости. Дорожная еда: слабее хлеба, зато не портится"},
+  heal_potion:{kind:"potion",dur:"2 мин",fx:"Сразу лечит, а потом здоровье ещё 2 минуты восстанавливается само"},
+  mana_potion:{kind:"potion",dur:"5 мин",fx:"Сразу возвращает ману, а потом она восстанавливается на 50% быстрее"},
+  strength_potion:{kind:"potion",dur:"5 мин",fx:"+25% к урону оружием"},
+  defense_potion:{kind:"potion",dur:"5 мин",fx:"+25% к защите — получаешь заметно меньше урона"},
+  accuracy_potion:{kind:"potion",dur:"5 мин",fx:"+25% к точности, критические попадания чаще"},
+  speed_potion:{kind:"potion",dur:"5 мин",fx:"+30% к скорости бега"},
+  invis_potion:{kind:"potion",dur:"3 мин",fx:"Невидимость, пока сам не ударишь"},
+  antidote:{kind:"potion",dur:"10 мин",fx:"Снимает яд и даёт иммунитет к яду"},
+  poison:{kind:"weapon",dur:"10 мин",fx:"Оружие отравлено: удары отравляют врага"},
+  weapon_oil:{kind:"weapon",dur:"30 мин",fx:"+10% к урону меча, и он не тупится"},
+  baby_food:{kind:"dfood",dur:"60 мин",fx:"+10% к росту малыша и восстановлению его сил"},
+  dragon_treat:{kind:"dfood",dur:"30 мин",fx:"+10% к скорости полёта, дракон в хорошем настроении"},
+  hearty_feed:{kind:"dfood",dur:"60 мин",fx:"+20% к выносливости в полёте, дракон долго не голоден"},
+  dragon_heal:{kind:"dpotion",dur:"5 мин",fx:"Сразу лечит дракона, а потом его здоровье восстанавливается само"},
+  growth_potion:{kind:"dpotion",dur:"60 мин",fx:"Дракон растёт на 50% быстрее"},
+  fire_resist:{kind:"potion",dur:"10 мин",fx:"Вдвое меньше урона от огня, огонь своего дракона не обжигает всадника"},
+  calm_potion:{kind:"beast",dur:"10 мин",fx:"Зверь спокойнее, приручение проходит легче"}
+};
+var BUFF_KIND = {food:"Еда",potion:"Зелье",dfood:"Корм дракона",dpotion:"Зелье для дракона",weapon:"На оружие",beast:"Для зверя"};
+var BUFF_NOTES = {
+  food:"Один пищевой бафф одновременно: новая еда заменит этот. С баффом зелья складывается.",
+  potion:"Разные зелья можно сочетать, повтор того же только обновит время. С баффом еды складывается.",
+  dfood:"У дракона один пищевой бафф одновременно: новый корм заменит этот. С зельем для дракона складывается.",
+  dpotion:"С баффом корма дракона складывается, повтор того же зелья только обновит время.",
+  weapon:"Держится на оружии, с баффами еды и зелий складывается.",
+  beast:"Действует на зверя, а не на героя."
+};
+var BUFF_GROUPS = [
+  {name:"Еда — слабый бафф, но надолго",ids:["grilled_meat","grilled_fish","fish_soup","bread","honey_cake","meat_pie","dried_fish"]},
+  {name:"Зелья — сильный бафф, но ненадолго",ids:["heal_potion","mana_potion","strength_potion","defense_potion","accuracy_potion","speed_potion","invis_potion","antidote","poison","weapon_oil"]},
+  {name:"Для дракона и зверей",ids:["baby_food","dragon_treat","hearty_feed","dragon_heal","growth_potion","fire_resist","calm_potion"]}
+];
+
+var QUICK = [
+  ["Мечи","sword","ore_iron","smith","sm_weap","iron_sword"],
+  ["Кирки и топоры","pick","ore_iron","smith","sm_tools","pickaxe"],
+  ["Луки","bow","wood_oak","carpenter","cp_bows","long_bow"],
+  ["Алхимия","potion","herb_heal","alchemist","al_potions","heal_potion"],
+  ["Седло и шлем дракона","saddle","leather_thick","tailor","tl_dragon","saddle"],
+  ["Строительство для драконов","house","wood_oak","carpenter","cp_dragon","dragon_stable"],
+  ["Стены и крыша дома","roof","clay","carpenter","cp_walls","wall_half"]
+];
+
+/* ================= SKILLS =================
+   Все навыки 0–100 качаются использованием, классов нет.
+   skill: how — как качается, gives — что даёт рост,
+   tiers — что открывается на 25 / 50 / 75 / 100,
+   links — [подпись, вид(res|prof|item), id] переходы на карту. */
+var SKILL_GROUPS = [
+{name:"Добыча",skills:[
+ {id:"mining",name:"Горное дело",icon:"pick",color:"#8a6d3b",soft:"#efe3c8",
+  how:"киркой по руде и камню, лопатой — глину и песок у воды",
+  gives:"больше добычи за удар, открываются редкие жилы",
+  tiers:["медь, камень, глина и песок добываются быстро","железо и уголь, за раз больше руды","золото и кристаллы в глубоких шахтах","редкие жилы дают двойную добычу"],
+  links:[["Железная руда","res","ore_iron"],["Глина","res","clay"],["Кирка","item","pickaxe"]]},
+ {id:"lumber",name:"Лесорубка",icon:"axe",color:"#4c7a45",soft:"#dcebd2",
+  how:"топором дровосека по деревьям",
+  gives:"больше брёвен с дерева, рубка быстрее",
+  tiers:["сосна рубится быстро и без потерь","дуб — прочная древесина для луков и щитов","лунное дерево не портится при рубке","двойные брёвна, топор почти не тупится"],
+  links:[["Сосна","res","wood_pine"],["Дуб","res","wood_oak"],["Топор дровосека","item","wood_axe"]]},
+ {id:"herbalism",name:"Травничество",icon:"leaf",color:"#3d7a6e",soft:"#d2e9e1",
+  how:"собирать травы руками на лугах, в болотах и ночью",
+  gives:"больше трав за один сбор, находятся редкие травы",
+  tiers:["лечебная трава собирается пучками","ядовитый корень — без отравления","мандрагора и лунный цветок находятся чаще","редкие травы дают двойной сбор"],
+  links:[["Лечебная трава","res","herb_heal"],["Лунный цветок","res","herb_moon"],["Алхимик","prof","alchemist"]]},
+ {id:"hunting",name:"Охота и разделка",icon:"hide",color:"#9a5b33",soft:"#f0ddc9",
+  how:"охотиться и срезать ножом кожу и мясо с добычи",
+  gives:"больше кожи и мяса, толстая кожа с крупных зверей",
+  tiers:["кожа и мясо с мелкой дичи","толстая кожа с кабанов","медведи и крупная дичь, перья и кости целыми","двойная кожа, добыча никогда не портится"],
+  links:[["Кожа","res","leather"],["Толстая кожа","res","leather_thick"],["Нож для кожи","item","skin_knife"]]},
+ {id:"fishing",name:"Рыбалка",icon:"fish",color:"#3a6ea5",soft:"#d6e4f2",
+  how:"удочкой, сетью и ловушкой для рыбы",
+  gives:"рыба клюёт чаще и крупнее, реже срывается",
+  tiers:["обычная рыба без долгого ожидания","сеть и ловушка ловят заметно больше","крупная рыба для ухи и корма дракона","улов почти всегда, рыба сама идёт в ловушку"],
+  links:[["Рыба","res","fish"],["Рыбак","prof","fisher"],["Удочка","item","fishing_rod"]]},
+ {id:"farming",name:"Земледелие",icon:"sprout",color:"#6a8a3a",soft:"#e2ecd0",
+  how:"убирать пшеницу, стричь овец, собирать мёд и солому",
+  gives:"больше пшеницы и шерсти, пчёлы меньше жалят",
+  tiers:["пшеница и солома с поля","шерсть стрижётся без потерь","мёд почти без укусов пчёл","двойной урожай"],
+  links:[["Пшеница","res","wheat"],["Шерсть","res","wool"],["Мёд","res","honey"]]}
+]},
+{name:"Ремесло",skills:[
+ {id:"smithing",name:"Кузнечное дело",icon:"hammer",color:"#a05a2c",soft:"#f2dfc9",
+  how:"плавить руду и ковать у наковальни",
+  gives:"открываются мечи, броня и инструменты, вещи прочнее",
+  tiers:["кирки, топоры и медный меч","железный меч, шлем и щит","шлем и броня для дракона","парадные вещи с кристаллами, почти не ломаются"],
+  links:[["Кузнец","prof","smith"],["Железный меч","item","iron_sword"],["Шлем для дракона","item","dragon_helmet"]]},
+ {id:"carpentry",name:"Плотницкое дело и строительство",icon:"house",color:"#4c7a45",soft:"#dcebd2",
+  how:"пилить доски, делать мебель, ставить стены и крышу",
+  gives:"от скамейки до дома целиком и стойла дракона",
+  tiers:["доски, мебель, деревянная стена, короткий лук","фахверк, черепичная крыша, дом целиком, стойло дракона","фахверковый дом, лунные доски и лунный лук","постройки прочнее, взлётная площадка для дракона"],
+  links:[["Плотник","prof","carpenter"],["Фахверковая стена","item","wall_half"],["Стойло дракона","item","dragon_stable"]]},
+ {id:"tailoring",name:"Портняжное дело",icon:"shirt",color:"#9a5b33",soft:"#f0ddc9",
+  how:"шить одежду, кожаную броню и сумки",
+  gives:"от туники до седла дракона",
+  tiers:["туника, сапоги и сумка","кожаный нагрудник, рюкзак и уздечка","седло дракона и седельные сумки","одежда и броня прочнее, в седле дракон меньше устаёт"],
+  links:[["Портной и кожевник","prof","tailor"],["Седло для дракона","item","saddle"],["Кожаный нагрудник","item","leather_chest"]]},
+ {id:"alchemy",name:"Алхимия",icon:"potion",color:"#3d7a6e",soft:"#d2e9e1",
+  how:"варить зелья и яды из трав на алхимическом столе",
+  gives:"зелья дают сильные баффы на время, с ростом навыка баффы дольше и сильнее",
+  tiers:["зелье лечения, противоядие и зелье силы","яд, скорость, защита и лечение дракона","невидимость, меткость и огнестойкость","зелье роста дракона, все баффы зелий длятся в полтора раза дольше"],
+  links:[["Алхимик","prof","alchemist"],["Зелье лечения","item","heal_potion"],["Зелье роста","item","growth_potion"]]},
+ {id:"cooking",name:"Кулинария",icon:"food",color:"#b07a2a",soft:"#f2e3c2",
+  how:"готовить на костре и в печи для себя и дракона",
+  gives:"еда даёт баффы на время: чем выше навык, тем бафф сильнее и дольше",
+  tiers:["жареное мясо, рыба и хлеб — первые баффы на 30–45 минут","уха, медовый пирог и лакомство дракона","сытный корм и мясной пирог — самые долгие баффы","баффы еды длятся в полтора раза дольше и понемногу лечат"],
+  links:[["Повар","prof","cook"],["Лакомство дракона","item","dragon_treat"],["Сытный корм","item","hearty_feed"]]},
+ {id:"jewelry",name:"Ювелирное дело",icon:"gem",color:"#7a5ba6",soft:"#e4dcf2",
+  how:"делать кольца и амулеты, гранить кристаллы",
+  gives:"украшения красивее, кристаллы сильнее",
+  tiers:["медное кольцо","золотое кольцо и огранка кристаллов","амулеты и кристалл на рога дракона","кристалл седла — дракон летит быстрее"],
+  links:[["Ювелир","prof","jeweler"],["Амулет с кристаллом","item","crystal_amulet"],["Кристалл седла","item","saddle_gem"]]},
+ {id:"scribing",name:"Писарство и свитки",icon:"scroll",color:"#5b6f9e",soft:"#dde4f2",
+  how:"писать свитки, книги и карты за письменным столом",
+  gives:"свитки сильнее и реже срываются",
+  tiers:["карты местности и дневник дракона","свиток лечения и книга заклинаний","свиток огня","свиток возврата домой из любой беды"],
+  links:[["Писарь","prof","scribe"],["Свиток возврата","item","return_scroll"],["Книга заклинаний","item","spellbook"]]}
+]},
+{name:"Бой и магия",skills:[
+ {id:"melee",name:"Ближний бой",icon:"sword",color:"#a03a3a",soft:"#f2d8d8",
+  how:"биться мечом, топором, кинжалом и копьём",
+  gives:"удары точнее и сильнее, промахов меньше",
+  tiers:["уверенно держать меч и кинжал","боевой топор и копьё бьют в полную силу","удар из скрытности особенно силён","критические удары часто, оружие меньше тупится"],
+  links:[["Железный меч","item","iron_sword"],["Боевой топор","item","battle_axe"],["Кинжал","item","dagger"]]},
+ {id:"archery",name:"Стрельба из лука",icon:"bow",color:"#4c7a45",soft:"#dcebd2",
+  how:"стрелять из лука по дичи и врагам",
+  gives:"стрелы летят дальше и точнее",
+  tiers:["короткий лук уверенно бьёт дичь","длинный лук — далеко и точно","лунный лук, стрелы светятся в темноте","почти без промахов, стрелы часто остаются целы"],
+  links:[["Короткий лук","item","short_bow"],["Длинный лук","item","long_bow"],["Стрелы","item","arrows"]]},
+ {id:"defense",name:"Защита",icon:"shield",color:"#5a6e8a",soft:"#dbe2ee",
+  how:"носить щит и броню, принимать удары на себя",
+  gives:"меньше урона, броня меньше мешает бегу и стрельбе",
+  tiers:["деревянный щит и кожаная броня","железный щит и шлем","железный нагрудник не сковывает движений","удары часто уходят в щит, броня почти не изнашивается"],
+  links:[["Железный щит","item","iron_shield"],["Железный нагрудник","item","iron_chest"],["Кожаный нагрудник","item","leather_chest"]]},
+ {id:"magic",name:"Магия",icon:"star",color:"#7a5ba6",soft:"#e4dcf2",
+  how:"читать свитки и заклинания из книги, пользоваться посохом",
+  gives:"заклинания сильнее, маны хватает дольше",
+  tiers:["свитки лечения работают без срывов","посох с кристаллом усиливает заклинания","огненные заклинания и свитки","сильная магия и свиток возврата без срывов"],
+  links:[["Посох","item","staff"],["Свиток огня","item","fire_scroll"],["Зелье маны","item","mana_potion"]]},
+ {id:"light",name:"Магия света",icon:"star",color:"#916437",soft:"#f4e3bf",how:"Нажми L, чтобы вызвать светлячка. В школе света нажми E.",gives:"Светлячок дольше освещает пещеру.",tiers:["Свет на 30 секунд","Свет на 55 секунд","Свет на 80 секунд","Свет на 130 секунд"],links:[["Посох","item","staff"]]},
+ {id:"healing",name:"Лечение",icon:"heart",color:"#a65b7a",soft:"#f2dce6",
+  how:"лечить себя, друзей и дракона зельями, свитками и едой",
+  gives:"лечение восстанавливает больше, яд проходит быстрее",
+  tiers:["зелье лечения действует сильнее","противоядие и уха быстро ставят на ноги","лечение дракона большой порцией","тяжёлые раны лечатся без остатка"],
+  links:[["Зелье лечения","item","heal_potion"],["Противоядие","item","antidote"],["Зелье лечения дракона","item","dragon_heal"]]}
+]},
+{name:"Тень",skills:[
+ {id:"stealth",name:"Скрытность",icon:"eye",color:"#5a5a6e",soft:"#e0e0e8",
+  how:"красться в тени и ночью, подходить к зверям и врагам незамеченным",
+  gives:"враги и звери замечают позже, первый удар из тени сильнее",
+  tiers:["звери замечают позже, охотиться легче","можно пройти мимо кабана и стражи","удар из тени наносит большой урон, тёмный плащ почти прячет ночью","тебя видят, только если сам ударишь или подойдёшь в упор"],
+  links:[["Разведчик","prof","thief"],["Тёмный плащ","item","dark_cloak"],["Бесшумные сапоги","item","soft_boots"]]},
+ {id:"lockpicking",name:"Взлом замков",icon:"lock",color:"#5a5a6e",soft:"#e0e0e8",
+  how:"открывать замки отмычками",
+  gives:"замки открываются быстрее, отмычки реже ломаются",
+  tiers:["простые сундуки и двери","замки в руинах и чужих домах","сложные замки набором отмычек","почти любой замок, отмычки не ломаются"],
+  links:[["Отмычка","item","lockpick"],["Набор отмычек","item","lockpick_set"],["Разведчик","prof","thief"]]}
+]},
+{name:"Звери и дракон",skills:[
+ {id:"taming",name:"Приручение и дрессировка",icon:"whistle",color:"#2e7a5b",soft:"#d2ead9",
+  how:"кормить и учить командам птиц, кабанов и медведей (дракон — не зверь, его не дрессируют)",
+  gives:"звери доверяют быстрее, слушаются команд и не убегают",
+  tiers:["приманка и приручение птиц, команда «Ко мне»","кабаны, свисток — зверь прибегает издалека","медведи, команды «Атака» и «Охранять»","даже дикий медведь слушается, звери сами предупреждают об опасности"],
+  links:[["Палка дрессировщика","item","taming_stick"],["Приманка","item","bait"],["Приручить медведя","item","tame_bear"]]},
+ {id:"riding",name:"Полёт на драконе",icon:"wing",color:"#2e6f68",soft:"#cfe3dc",
+  how:"летать в седле, взлетать и садиться вместе со своим драконом",
+  gives:"дракон летит быстрее и дольше, меньше устаёт",
+  tiers:["спокойный полёт в седле","взлёт с площадки и дальние перелёты","быстрые повороты и полёт в ветер","дракон почти не устаёт, кристалл седла даёт полную скорость"],
+  links:[["Седло для дракона","item","saddle"],["Уздечка","item","bridle"],["Взлётная площадка","item","dragon_platform"]]}
+]},
+{name:"Прочее",skills:[
+ {id:"music",name:"Музыка",icon:"music",color:"#a65b7a",soft:"#f2dce6",
+  how:"играть на лютне, флейте и барабане",
+  gives:"звери успокаиваются, друзья рядом смелее",
+  tiers:["флейта успокаивает зверей","лютня и песня спокойствия","песня смелости усиливает друзей","даже дикий медведь слушает и не нападает"],
+  links:[["Бард","prof","bard"],["Лютня","item","lute"],["Песня спокойствия","item","song_calm"]]}
+]}
+];
+var SKILLS=[], SKILL_BY_ID={};
+SKILL_GROUPS.forEach(function(g){ g.skills.forEach(function(s){ s.group=g.name; SKILLS.push(s); SKILL_BY_ID[s.id]=s; }); });
+
+/* ================= INDEX ================= */
+var RES={}, ITEMS={}, PROF_BY_ID={};
+RES_GROUPS.forEach(function(g){ g.items.forEach(function(r){
+  RES[r[0]]={id:r[0],name:r[1],icon:r[2],where:r[3],tool:r[4],group:g.name,color:g.color,soft:g.soft};
+});});
+PROFS.forEach(function(p){
+  PROF_BY_ID[p.id]=p;
+  p.cats.forEach(function(c){ c.items.forEach(function(it){
+    ITEMS[it[0]]={id:it[0],name:it[1],icon:it[2],skill:it[3],desc:it[4],ings:it[5],prof:p,cat:c};
+  });});
+});
+var totalItems=Object.keys(ITEMS).length;
+
+function collectRes(itemId,seen,out){
+  var it=ITEMS[itemId]; if(!it||seen[itemId])return; seen[itemId]=1;
+  it.ings.forEach(function(pair){
+    if(RES[pair[0]]) out[pair[0]]=1; else collectRes(pair[0],seen,out);
+  });
+}
+var ITEM_RES={};
+Object.keys(ITEMS).forEach(function(id){ var o={}; collectRes(id,{},o); ITEM_RES[id]=o; });
+
+function profsUsing(resId){
+  return PROFS.filter(function(p){
+    return p.cats.some(function(c){ return c.items.some(function(it){ return ITEM_RES[it[0]][resId]; }); });
+  });
+}
+function itemsUsing(resId){
+  return Object.keys(ITEMS).filter(function(id){ return ITEM_RES[id][resId]; });
+}
+function catItemsUsing(cat,resId){
+  return cat.items.filter(function(it){ return ITEM_RES[it[0]][resId]; }).length;
+}
+
+/* ================= STATE ================= */
+var S={res:"ore_iron",prof:"smith",cat:"sm_weap",item:"iron_sword",onlyRelated:false};
+function curProf(){return PROF_BY_ID[S.prof];}
+function curCat(){var p=curProf();return p?p.cats.filter(function(c){return c.id===S.cat;})[0]||p.cats[0]:null;}
+
+function icon(name){return '<svg aria-hidden="true"><use href="#i-'+name+'"/></svg>';}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+
+/* ================= RENDER ================= */
+function renderQuick(){
+  document.getElementById("quick").innerHTML=
+    '<button class="buffs-btn" data-goto-buffs>'+icon("flame")+'Баффы еды и зелий</button>'
+    +'<button class="skills-btn" data-goto-skills>'+icon("star")+'Все навыки ('+SKILLS.length+')</button>'
+    +QUICK.map(function(q,i){
+      return '<button data-quick="'+i+'">'+icon(q[1])+esc(q[0])+'</button>';
+    }).join("");
+}
+function renderPath(){
+  var r=RES[S.res],p=curProf(),c=curCat(),it=ITEMS[S.item];
+  var parts=[
+    r?'<button class="crumb" data-goto="col-res">'+esc(r.name)+'</button>':'<span class="crumb empty">ресурс</span>',
+    p?'<button class="crumb" data-goto="col-prof">'+esc(p.name)+'</button>':'<span class="crumb empty">профессия</span>',
+    c?'<button class="crumb" data-goto="col-cat">'+esc(c.name)+'</button>':'<span class="crumb empty">категория</span>',
+    it?'<button class="crumb" data-goto="detail">'+esc(it.name)+'</button>':'<span class="crumb empty">предмет</span>'
+  ];
+  document.getElementById("path").innerHTML=parts.join('<span class="arr">→</span>')
+    +'<span class="stats">'+Object.keys(RES).length+' ресурсов · '+PROFS.length+' профессий · '+totalItems+' предметов · '+SKILLS.length+' навыка 0–100 качаются использованием</span>';
+}
+function renderRes(){
+  var html="";
+  RES_GROUPS.forEach(function(g){
+    html+='<div class="groupname">'+esc(g.name)+'</div>';
+    g.items.forEach(function(r){
+      var res=RES[r[0]], n=profsUsing(r[0]).length;
+      html+='<button class="tile'+(S.res===r[0]?" sel":"")+'" data-res="'+r[0]+'">'
+        +'<span class="ic" style="--c:'+g.color+';--csoft:'+g.soft+'">'+icon(r[2])+'</span>'
+        +'<span class="tx"><span class="nm">'+esc(r[1])+'</span><span class="sub" style="display:block">'+esc(r[3])+' · профессий: '+n+'</span></span>'
+        +'</button>';
+    });
+  });
+  document.getElementById("body-res").innerHTML=html;
+}
+function renderProf(){
+  var r=RES[S.res], html="";
+  if(r){
+    var using=profsUsing(r.id), cnt=itemsUsing(r.id).length;
+    html+='<div class="resinfo"><b>'+esc(r.name)+'</b><br>Где: '+esc(r.where)+'<br>Чем добывать: '+esc(r.tool)
+      +'<br>Нужен профессиям: <b>'+using.length+'</b> · участвует в предметах: <b>'+cnt+'</b></div>';
+  }
+  html+='<button class="toggle" id="toggle-related">'+(S.onlyRelated?"Показать все профессии":"Показать только связанные с ресурсом")+'</button>';
+  var list=S.onlyRelated&&r?profsUsing(r.id):PROFS;
+  if(!list.length) html+='<div class="empty-note">Этот ресурс пока никому не нужен.</div>';
+  list.forEach(function(p){
+    var related=r&&profsUsing(r.id).indexOf(p)>=0;
+    var n=r?p.cats.reduce(function(a,c){return a+catItemsUsing(c,r.id);},0):0;
+    html+='<button class="tile'+(S.prof===p.id?" sel":"")+(r&&!related?" dim":"")+'" data-prof="'+p.id+'">'
+      +'<span class="ic" style="--c:'+p.color+';--csoft:'+p.soft+'">'+icon(p.icon)+'</span>'
+      +'<span class="tx"><span class="nm">'+esc(p.name)+'</span><span class="sub" style="display:block">'+esc(p.desc)+(related?' · из выбранного ресурса: '+n+' предметов':"")+'</span></span>'
+      +'</button>';
+  });
+  document.getElementById("body-prof").innerHTML=html;
+  var t=document.getElementById("toggle-related");
+  if(t)t.onclick=function(){S.onlyRelated=!S.onlyRelated;renderAll();};
+}
+function renderCat(){
+  var p=curProf(), html="";
+  if(!p){document.getElementById("body-cat").innerHTML='<div class="empty-note">Сначала выбери профессию слева.</div>';return;}
+  p.cats.forEach(function(c){
+    var n=S.res?catItemsUsing(c,S.res):0;
+    html+='<button class="tile'+(curCat()&&curCat().id===c.id?" sel":"")+'" data-cat="'+c.id+'">'
+      +'<span class="ic" style="--c:'+p.color+';--csoft:'+p.soft+'">'+icon(c.icon)+'</span>'
+      +'<span class="tx"><span class="nm">'+esc(c.name)+'</span><span class="sub" style="display:block">'+c.items.length+' предметов'+(n?' · из выбранного ресурса: '+n:"")+'</span></span>'
+      +'</button>';
+  });
+  document.getElementById("body-cat").innerHTML=html;
+}
+function renderItems(){
+  var c=curCat(),p=curProf(),html="";
+  if(!c){document.getElementById("body-item").innerHTML='<div class="empty-note">Выбери категорию.</div>';return;}
+  var items=c.items.slice().sort(function(a,b){
+    var ua=S.res&&ITEM_RES[a[0]][S.res]?0:1, ub=S.res&&ITEM_RES[b[0]][S.res]?0:1;
+    return ua-ub||a[3]-b[3];
+  });
+  items.forEach(function(it){
+    var uses=S.res&&ITEM_RES[it[0]][S.res];
+    html+='<button class="tile'+(S.item===it[0]?" sel":"")+'" data-item="'+it[0]+'">'
+      +'<span class="ic" style="--c:'+p.color+';--csoft:'+p.soft+'">'+icon(it[2])+'</span>'
+      +'<span class="tx"><span class="nm">'+esc(it[1])+'</span>'
+      +'<span class="sub" style="display:block">Навык: '+it[3]+(BUFFS[it[0]]?' · бафф '+BUFFS[it[0]].dur:"")+(uses?' · делается из выбранного ресурса':"")+'</span></span>'
+      +(uses?'<span class="badge">★</span>':"")
+      +'</button>';
+  });
+  document.getElementById("body-item").innerHTML=html;
+}
+function ingInfo(id){
+  if(RES[id])return{name:RES[id].name,icon:RES[id].icon,color:RES[id].color,soft:RES[id].soft,sub:"ресурс · "+RES[id].where,kind:"res"};
+  var it=ITEMS[id];
+  return{name:it.name,icon:it.icon,color:it.prof.color,soft:it.prof.soft,sub:"делает: "+it.prof.name,kind:"item"};
+}
+function renderDetail(){
+  var it=ITEMS[S.item], el=document.getElementById("detail");
+  if(!it){el.innerHTML='<div class="empty-note">Выбери предмет — здесь появится, что нужно, чтобы его сделать.</div>';return;}
+  var p=it.prof;
+  var ings=it.ings.map(function(pair){
+    var info=ingInfo(pair[0]);
+    return '<button class="ing" data-ing="'+pair[0]+'" data-kind="'+info.kind+'">'
+      +'<span class="ic" style="--c:'+info.color+';--csoft:'+info.soft+'">'+icon(info.icon)+'</span>'
+      +'<span><span class="qty">'+(pair[1]===0?"нужен":("×"+pair[1]))+'</span> '
+      +'<span class="nm">'+esc(info.name)+'</span><br><span class="sub">'+esc(info.sub)+(pair[1]===0?" · не тратится":"")+'</span></span></button>';
+  }).join('<span class="plus">+</span>');
+  var resList=Object.keys(ITEM_RES[it.id]).map(function(rid){
+    return '<button data-chainres="'+rid+'">'+esc(RES[rid].name)+'</button>';
+  }).join(" · ");
+  el.innerHTML='<div class="detail-grid"><div>'
+    +'<div class="d-title"><span class="ic" style="--c:'+p.color+';--csoft:'+p.soft+'">'+icon(it.icon)+'</span>'
+    +'<div><h3>'+esc(it.name)+'</h3><div class="d-where">'+esc(p.name)+' → '+esc(it.cat.name)+'</div></div></div>'
+    +'<p class="d-desc">'+esc(it.desc)+'</p>'
+    +(BUFFS[it.id]?'<div class="buffbox"><div class="bt">Бафф на время · '+esc(BUFF_KIND[BUFFS[it.id].kind])+' · '+esc(BUFFS[it.id].dur)+'</div>'
+      +'<div class="bfx">'+esc(BUFFS[it.id].fx)+'</div>'
+      +'<div class="bnote">'+esc(BUFF_NOTES[BUFFS[it.id].kind])+'</div></div>':"")
+    +'<div class="meta"><span>Где делать: '+esc(p.station)+'</span><span>Профессия: '+esc(p.name)+'</span></div>'
+    +'<div class="skillbar"><div class="lab"><span>Нужный навык профессии</span><span>'+it.skill+' / 100</span></div>'
+    +'<div class="track"><div class="fill" style="width:'+Math.max(it.skill,2)+'%"></div></div></div>'
+    +'</div><div class="recipe"><h4>Что нужно, чтобы сделать</h4>'
+    +'<div class="ings">'+ings+'<span class="equals">=</span><span class="result-chip">'+esc(it.name)+'</span></div>'
+    +'<p class="recipe-note">Нажми на ингредиент: если это ресурс — подсветятся профессии, которым он нужен; если готовый предмет — откроется его собственный рецепт.</p>'
+    +'<div class="chain"><b>Вся цепочка добычи:</b> '+resList+'</div>'
+    +'</div></div>';
+}
+function renderAll(){
+  var bodies=["body-res","body-prof","body-cat","body-item"];
+  var scrolls=bodies.map(function(id){var e=document.getElementById(id);return e?e.scrollTop:0;});
+  renderPath();renderRes();renderProf();renderCat();renderItems();renderDetail();
+  bodies.forEach(function(id,i){document.getElementById(id).scrollTop=scrolls[i];});
+}
+
+/* ================= BUFFS RENDER ================= */
+function renderBuffs(){
+  var html='<h3>Баффы еды и зелий</h3>'
+    +'<p class="lead">Еда и зелья дают <b>баффы на время</b>: поел или выпил — и на несколько минут ты сильнее, быстрее или точнее. '
+    +'Нажми на карточку — откроется рецепт.</p>'
+    +'<div class="buff-rules">'
+    +'<div class="rule"><b>Еда — надолго</b>+5–15% на 30–45 минут, дракону корм — до часа. Один пищевой бафф одновременно: новая порция заменяет старую.</div>'
+    +'<div class="rule"><b>Зелья — сильно и коротко</b>+25–30% на 3–10 минут. Разные зелья можно сочетать, а то же самое повторно только обновляет время, силу не складывает.</div>'
+    +'<div class="rule"><b>Вместе перед боем</b>Бафф еды и бафф зелья складываются: съешь мясной пирог, выпей зелье силы — и в бой. У мастера с навыком 100 баффы длятся в полтора раза дольше.</div>'
+    +'</div>';
+  BUFF_GROUPS.forEach(function(g){
+    html+='<div class="skill-group">'+esc(g.name)+'</div><div class="buff-grid">';
+    g.ids.forEach(function(id){
+      var it=ITEMS[id], b=BUFFS[id];
+      html+='<button class="buff-card" data-buffitem="'+id+'">'
+        +'<span class="ic" style="--c:'+it.prof.color+';--csoft:'+it.prof.soft+'">'+icon(it.icon)+'</span>'
+        +'<span class="tx"><span class="top-row"><span class="nm">'+esc(it.name)+'</span><span class="badge">'+esc(b.dur)+'</span></span>'
+        +'<span class="fx">'+esc(b.fx)+'</span>'
+        +'<span class="sub">'+esc(BUFF_KIND[b.kind])+' · '+esc(it.prof.name)+' · навык '+it.skill+'</span></span></button>';
+    });
+    html+='</div>';
+  });
+  document.getElementById("buffs").innerHTML=html;
+}
+
+/* ================= SKILLS RENDER ================= */
+var openSkill="stealth";
+function renderSkills(){
+  var html='<h3>Все навыки</h3>'
+    +'<p class="lead">Всего <b>'+SKILLS.length+' навыка</b>. Классов нет: каждый навык качается <b>использованием</b> от 0 до 100 — '
+    +'добываешь глину, растёт горное дело; собираешь траву — травничество; крадёшься — скрытность. '
+    +'Можно качать любые навыки в любом сочетании. Нажми на навык — увидишь, что открывается на 25, 50, 75 и 100.</p>';
+  SKILL_GROUPS.forEach(function(g){
+    html+='<div class="skill-group">'+esc(g.name)+'</div><div class="skill-grid">';
+    g.skills.forEach(function(s){
+      var open=openSkill===s.id;
+      html+='<article class="skill-card'+(open?" open":"")+'" id="skill-'+s.id+'">'
+        +'<button class="skill-head" data-skill="'+s.id+'" aria-expanded="'+open+'">'
+        +'<span class="ic" style="--c:'+s.color+';--csoft:'+s.soft+'">'+icon(s.icon)+'</span>'
+        +'<span class="tx"><span class="nm">'+esc(s.name)+'</span>'
+        +'<span class="how"><b>Качается:</b> '+esc(s.how)+'</span>'
+        +'<span class="gives"><b>Даёт:</b> '+esc(s.gives)+'</span></span>'
+        +'<span class="chev">'+(open?"−":"+")+'</span></button>'
+        +'<div class="skill-body"><div class="tiers">'
+        +s.tiers.map(function(t,i){
+            return '<div class="tier"><b>'+[25,50,75,100][i]+'</b> — '+esc(t)+'</div>';
+          }).join("")
+        +'</div><div class="skill-links">Связано на карте: '
+        +s.links.map(function(l){
+            return '<button data-skilllink-kind="'+l[1]+'" data-skilllink-id="'+l[2]+'">'+esc(l[0])+'</button>';
+          }).join("")
+        +'</div></div></article>';
+    });
+    html+='</div>';
+  });
+  document.getElementById("skills").innerHTML=html;
+}
+function openSkillCard(id,go){
+  openSkill=(openSkill===id&&go!=="force")?null:id;
+  renderSkills();
+  if(go){
+    var e=document.getElementById("skill-"+id);
+    if(e)e.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+}
+
+/* ================= ACTIONS ================= */
+function scrollToId(id){
+  if(window.innerWidth>1180)return;
+  var e=document.getElementById(id);
+  if(e)e.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function selectRes(id,go){
+  S.res=id;
+  var using=profsUsing(id);
+  if(using.length&&using.indexOf(curProf())<0){
+    S.prof=using[0].id;
+    var cats=using[0].cats.filter(function(c){return catItemsUsing(c,id)>0;});
+    S.cat=(cats[0]||using[0].cats[0]).id;
+    var first=curCat().items.filter(function(it){return ITEM_RES[it[0]][id];})[0]||curCat().items[0];
+    S.item=first[0];
+  }
+  renderAll(); if(go)scrollToId("col-prof");
+}
+function selectProf(id,go){
+  S.prof=id;
+  var p=curProf();
+  var cats=S.res?p.cats.filter(function(c){return catItemsUsing(c,S.res)>0;}):[];
+  S.cat=(cats[0]||p.cats[0]).id;
+  var pool=curCat().items;
+  var first=(S.res?pool.filter(function(it){return ITEM_RES[it[0]][S.res];})[0]:null)||pool[0];
+  S.item=first[0];
+  renderAll(); if(go)scrollToId("col-cat");
+}
+function selectCat(id,go){
+  S.cat=id;
+  var pool=curCat().items;
+  var first=(S.res?pool.filter(function(it){return ITEM_RES[it[0]][S.res];})[0]:null)||pool[0];
+  S.item=first[0];
+  renderAll(); if(go)scrollToId("col-item");
+}
+function selectItem(id,go){
+  var it=ITEMS[id]; if(!it)return;
+  S.prof=it.prof.id; S.cat=it.cat.id; S.item=id;
+  renderAll(); if(go)scrollToId("detail");
+}
+
+document.addEventListener("click",function(e){
+  var t;
+  if(t=e.target.closest("[data-res]"))return selectRes(t.dataset.res,true);
+  if(t=e.target.closest("[data-prof]"))return selectProf(t.dataset.prof,true);
+  if(t=e.target.closest("[data-cat]"))return selectCat(t.dataset.cat,true);
+  if(t=e.target.closest("[data-item]"))return selectItem(t.dataset.item,true);
+  if(t=e.target.closest("[data-quick]")){
+    var q=QUICK[+t.dataset.quick];
+    S.res=q[2];S.prof=q[3];S.cat=q[4];S.item=q[5];renderAll();scrollToId("detail");return;
+  }
+  if(t=e.target.closest("[data-ing]")){
+    if(t.dataset.kind==="res")return selectRes(t.dataset.ing,true);
+    return selectItem(t.dataset.ing,true);
+  }
+  if(t=e.target.closest("[data-chainres]"))return selectRes(t.dataset.chainres,true);
+  if(t=e.target.closest("[data-buffitem]")){
+    selectItem(t.dataset.buffitem,false);
+    document.getElementById("detail").scrollIntoView({behavior:"smooth",block:"start"});return;
+  }
+  if(t=e.target.closest("[data-goto-buffs]")){
+    document.getElementById("buffs").scrollIntoView({behavior:"smooth",block:"start"});return;
+  }
+  if(t=e.target.closest("[data-goto-skills]")){
+    document.getElementById("skills").scrollIntoView({behavior:"smooth",block:"start"});return;
+  }
+  if(t=e.target.closest("[data-skilllink-id]")){
+    var kind=t.dataset.skilllinkKind, lid=t.dataset.skilllinkId;
+    window.scrollTo({top:0,behavior:"smooth"});
+    if(kind==="res")return selectRes(lid,true);
+    if(kind==="prof")return selectProf(lid,true);
+    return selectItem(lid,true);
+  }
+  if(t=e.target.closest("[data-skill]"))return openSkillCard(t.dataset.skill,false);
+  if(t=e.target.closest("[data-goto]"))return scrollToId(t.dataset.goto);
+});
+
+/* search */
+var searchInput=document.getElementById("search"), results=document.getElementById("results");
+searchInput.addEventListener("input",function(){
+  var q=searchInput.value.trim().toLowerCase();
+  if(q.length<2){results.className="results";results.innerHTML="";return;}
+  var hits=[];
+  Object.keys(RES).forEach(function(id){if(RES[id].name.toLowerCase().indexOf(q)>=0)hits.push({kind:"ресурс",id:id,name:RES[id].name,icon:RES[id].icon});});
+  PROFS.forEach(function(p){if(p.name.toLowerCase().indexOf(q)>=0)hits.push({kind:"профессия",id:p.id,name:p.name,icon:p.icon});});
+  SKILLS.forEach(function(s){if((s.name+" "+s.how+" "+s.gives).toLowerCase().indexOf(q)>=0)hits.push({kind:"навык",id:s.id,name:s.name,icon:s.icon});});
+  Object.keys(ITEMS).forEach(function(id){
+    var b=BUFFS[id];
+    var hay=(ITEMS[id].name+" "+ITEMS[id].desc+(b?" бафф "+BUFF_KIND[b.kind]+" "+b.fx+" "+b.dur:"")).toLowerCase();
+    if(hay.indexOf(q)>=0)hits.push({kind:b?"предмет · бафф "+b.dur:"предмет",id:id,name:ITEMS[id].name,icon:ITEMS[id].icon});
+  });
+  hits=hits.slice(0,14);
+  results.innerHTML=hits.length?hits.map(function(h){
+    return '<button data-search-kind="'+h.kind+'" data-search-id="'+h.id+'"><span style="width:20px;height:20px;display:inline-flex">'+icon(h.icon)+'</span>'+esc(h.name)+'<span class="kind">'+h.kind+'</span></button>';
+  }).join(""):'<div class="empty-note">Ничего не нашлось. Попробуй: седло, лук, зелье…</div>';
+  results.className="results open";
+});
+results.addEventListener("click",function(e){
+  var t=e.target.closest("[data-search-id]"); if(!t)return;
+  results.className="results"; searchInput.value="";
+  if(t.dataset.searchKind==="ресурс")selectRes(t.dataset.searchId,true);
+  else if(t.dataset.searchKind==="профессия")selectProf(t.dataset.searchId,true);
+  else if(t.dataset.searchKind==="навык")openSkillCard(t.dataset.searchId,"force");
+  else selectItem(t.dataset.searchId,true);
+});
+document.addEventListener("click",function(e){
+  if(!e.target.closest(".searchbox"))results.className="results";
+});
+
+renderQuick();
+renderAll();
+renderBuffs();
+renderSkills();
+</script>
+</body>
+</html>

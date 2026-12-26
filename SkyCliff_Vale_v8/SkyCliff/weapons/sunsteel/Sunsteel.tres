@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://weapons/WeaponProfile.gd" id="1"]
+[ext_resource type="ArrayMesh" path="res://weapons/sunsteel/Sunsteel.res" id="2"]
+
+[resource]
+script = ExtResource("1")
+mesh = ExtResource("2")
+title = "Солнечная сталь"

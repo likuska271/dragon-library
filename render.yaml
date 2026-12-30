@@ -1,6 +1,0 @@
-services:
-  - type: web
-    name: dragon-library
-    runtime: static
-    buildCommand: echo "static"
-    staticPublishPath: .
